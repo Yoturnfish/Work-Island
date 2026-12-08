@@ -36,6 +36,6 @@ dotnet build WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net48 --no-r
 
 ## 验证与许可
 
-现有发布二进制通过 149 核心、414 窗口、57 菜单、22 导航画面、4 短时资源及 12 隔离安装检查；本机 Windows 11 实测，干净 Windows 10/11 虚拟机矩阵、长时间及多屏等未在这轮补测。本次源码导出已重新编译 Framework 与 .NET 10 两种目标，并执行 Framework 核心检查。
+0.1.24 基线曾通过 149 项核心、414 项窗口、57 项菜单、22 项导航画面、4 项短时资源及 12 项隔离安装检查。上述数字不代表 0.1.25 的验收结果；新版以对应提交的 Actions 结果及发行说明为准。
 
 MIT License · Yoturn，见 LICENSE。微软 NuGet 库及第三方许可说明见 MICROSOFT-LIBRARIES-LICENSE.txt、NOTICE.md。系统字体不随包分发。
