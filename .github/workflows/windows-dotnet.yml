@@ -1,6 +1,11 @@
 name: Windows
 on:
   workflow_dispatch:
+    inputs:
+      validate_release:
+        description: 'Build and validate the Windows release ZIP and EXE on an ephemeral runner'
+        type: boolean
+        default: false
   push:
     branches: [main, 'codex/windows-net48-*']
     paths: ['windows/**', 'Specs/**', '.github/workflows/windows-dotnet.yml']
@@ -32,3 +37,46 @@ jobs:
         run: |
           dotnet run --project windows/WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net10.0 -- --output windows/test-results/ci-modern-core.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Upload Windows portable test package
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Work-Island-Windows-test
+          path: windows/artifacts/*-ci-net48-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release-validation:
+    if: github.event_name == 'workflow_dispatch' && inputs.validate_release
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: windows/global.json
+      - name: Build .NET Framework 4.8 release and run regression checks
+        shell: pwsh
+        working-directory: windows
+        run: ./build-compat.ps1 -BuildId release-net48 -SkipWindowTests
+      - name: Verify production installer upgrades the previous GitHub release
+        shell: pwsh
+        run: ./windows/Installer/validate-release.ps1
+      - name: Test WPF including history edits and day reset
+        shell: pwsh
+        working-directory: windows
+        run: |
+          $harness = './WorkIsland.App.Tests/bin/Release/net48/WorkIsland.App.Tests.exe'
+          & $harness 'test-results/release-history' --history-edit-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $harness 'test-results/release-day-reset' --day-reset
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Store release packages and checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Work-Island-Windows-release
+          path: windows/artifacts/release/
+          if-no-files-found: error
+          retention-days: 7

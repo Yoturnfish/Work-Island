@@ -328,6 +328,20 @@ struct TrackingEngineTests {
         #expect(fixture.engine.state == .tracking(applicationName: "Creator"))
     }
 
+    @Test func pausedEngineDisablesBrowserCollectionThroughWakeAndResumesExplicitly() {
+        let detector = RecordingActivityDetector(value: activeSnapshot())
+        let fixture = makeFixture(detector: detector)
+        fixture.engine.evaluate()
+        fixture.engine.toggleManualPause()
+        fixture.engine.evaluate()
+        fixture.engine.prepareForSleep()
+        fixture.engine.resumeAfterWake()
+        #expect(fixture.engine.state == .paused)
+        fixture.engine.toggleManualPause()
+        #expect(fixture.engine.state == .tracking(applicationName: "Creator"))
+        #expect(detector.includeBrowserURLValues == [true, false, false, false, true])
+    }
+
     @Test func appSwitchFinalizesPreviousSession() {
         let secondID = "com.example.second"
         let fixture = makeFixture(extraApplications: [
@@ -799,7 +813,8 @@ struct TrackingEngineTests {
     private func makeFixture(
         extraApplications: [TrackedApplication] = [],
         goal: TimeInterval = 4 * 60 * 60,
-        clock: (any ClockProviding)? = nil
+        clock: (any ClockProviding)? = nil,
+        detector: (any ActivityDetecting)? = nil
     ) -> (engine: TrackingEngine, store: MemorySessionStore) {
         let suite = "FocusIslandTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -814,7 +829,7 @@ struct TrackingEngineTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let engine = TrackingEngine(
-            detector: FixedDetector(value: activeSnapshot()),
+            detector: detector ?? FixedDetector(value: activeSnapshot()),
             store: store,
             clock: fixtureClock,
             settings: settings,
@@ -838,7 +853,20 @@ struct TrackingEngineTests {
 
 private struct FixedDetector: ActivityDetecting {
     let value: ActivitySnapshot
-    func snapshot() -> ActivitySnapshot { value }
+    func snapshot(includeBrowserURL: Bool) -> ActivitySnapshot { value }
+}
+
+@MainActor
+private final class RecordingActivityDetector: ActivityDetecting {
+    let value: ActivitySnapshot
+    private(set) var includeBrowserURLValues: [Bool] = []
+
+    init(value: ActivitySnapshot) { self.value = value }
+
+    func snapshot(includeBrowserURL: Bool) -> ActivitySnapshot {
+        includeBrowserURLValues.append(includeBrowserURL)
+        return value
+    }
 }
 
 private struct FixedClock: ClockProviding {

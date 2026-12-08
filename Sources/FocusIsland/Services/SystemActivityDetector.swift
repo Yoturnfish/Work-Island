@@ -42,7 +42,7 @@ final class SystemActivityDetector: ActivityDetecting {
         } as Any)
     }
 
-    func snapshot() -> ActivitySnapshot {
+    func snapshot(includeBrowserURL: Bool) -> ActivitySnapshot {
         let app = NSWorkspace.shared.frontmostApplication
         let systemIdle = CGEventSource.secondsSinceLastEventType(
             .combinedSessionState,
@@ -68,7 +68,8 @@ final class SystemActivityDetector: ActivityDetecting {
         let effectiveBundleIdentifier = usesPointer ? lastPointerBundleIdentifier : app?.bundleIdentifier
         let browserURL = readBrowserURL(bundleIdentifier: effectiveBundleIdentifier,
                                        idleSeconds: selection.idleSeconds,
-                                       pointer: usesPointer ? lastPointerLocation : nil)
+                                       pointer: usesPointer ? lastPointerLocation : nil,
+                                       includeBrowserURL: includeBrowserURL)
         return ActivitySnapshot(
             bundleIdentifier: app?.bundleIdentifier,
             applicationName: app?.localizedName,
@@ -79,8 +80,10 @@ final class SystemActivityDetector: ActivityDetecting {
         )
     }
 
-    func readBrowserURL(bundleIdentifier: String?, idleSeconds: TimeInterval, pointer: CGPoint?) -> String? {
-        guard websiteRulesEnabled(), idleSeconds < awayThreshold(), let bundleIdentifier,
+    func readBrowserURL(
+        bundleIdentifier: String?, idleSeconds: TimeInterval, pointer: CGPoint?, includeBrowserURL: Bool = true
+    ) -> String? {
+        guard includeBrowserURL, websiteRulesEnabled(), idleSeconds < awayThreshold(), let bundleIdentifier,
               BrowserAutomationService.browsers.contains(where: { $0.id == bundleIdentifier }) else { return nil }
         return browserURLProvider.url(bundleIdentifier: bundleIdentifier, pointer: pointer)
     }

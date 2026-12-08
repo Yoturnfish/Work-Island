@@ -108,12 +108,50 @@ internal static partial class Program
             Change(1439);
             check("unrepresentable regrouping keeps preference and every date unchanged",engine.Data.Settings.DayResetMinutes==0&&reset.Minutes==0&&Keys().SequenceEqual(extremeKeys),null);
             check("unrepresentable regrouping preserves durable bytes",File.ReadAllBytes(store.Path).SequenceEqual(extremeBytes),null);
+
+            // Validate the real WPF setting and the durable file when one
+            // historical record straddles the newly selected boundary.
+            engine.Data.Sessions.Clear();
+            var crossing=Record(At(date.AddHours(2).AddMinutes(45)),2100,1800);
+            engine.Data.Sessions.Add(crossing);
+            Change(180);
+            var split=store.Load().Sessions;
+            check("a historical interval is split across the newly selected day boundary",
+                split.Count==2 && split[0].Id==crossing.Id && split[0].EndedAt==split[1].StartedAt &&
+                split[0].DayKey==date.AddDays(-1).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) &&
+                split[1].DayKey==date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) &&
+                split.All(s=>s.EffectiveSeconds==1050),split);
+            Change(0);
+            check("moving back to midnight conserves the previously split total",
+                store.Load().Sessions.Count==2 && store.Load().Sessions.All(s=>s.DayKey==date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)) &&
+                store.Load().Sessions.Sum(s=>s.EffectiveSeconds)==2100,null);
+
+            // The same pair of intervals must regroup identically whether or
+            // not the user pressed Enter without editing their combined total.
+            engine.Data.Sessions.Clear();
+            engine.Data.Sessions.AddRange([Record(At(date.AddHours(1)),1800,1800),Record(At(date.AddHours(4)),1800,1800)]);
+            var original=Metadata();
+            Change(180);
+            var control=JsonSerializer.Serialize(store.Load().Sessions,AtomicStore.JsonOptions);
+            Change(0);
+            Call("ShowPage","history",false);
+            Call("ShowHistoryDetail",date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+            window.UpdateLayout();
+            var row=Field<StackPanel>("HistoryRows").Children.OfType<Grid>().Single(g=>g.Children.OfType<StackPanel>().Any());
+            var hours=(TextBox)row.Children.OfType<StackPanel>().Single().Children[0];
+            hours.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(window)!,0,Key.Enter){RoutedEvent=Keyboard.KeyDownEvent});
+            var unchanged=Metadata()==original;
+            await Settings();Change(180);
+            var result=store.Load();
+            var totals=result.Sessions.GroupBy(s=>s.DayKey).OrderBy(g=>g.Key).Select(g=>g.Sum(s=>s.EffectiveSeconds)).ToArray();
+            check("unchanged history Enter preserves both daily totals after a reset change",
+                unchanged&&totals.SequenceEqual(new[]{1800d,1800d})&&JsonSerializer.Serialize(result.Sessions,AtomicStore.JsonOptions)==control,totals);
         }
         finally
         {
             engine.ResetObservation();var restored=JsonSerializer.Deserialize<AppState>(saved,AtomicStore.JsonOptions)!;engine.Data.Settings=restored.Settings;engine.Data.Sessions.Clear();engine.Data.Sessions.AddRange(restored.Sessions);
             Keyboard.ClearFocus();reset.Minutes=restored.Settings.DayResetMinutes;Call("Render");Call("CollapseToTimer");
-            File.WriteAllText(Path.Combine(output,"day-reset.json"),JsonSerializer.Serialize(new{productDllSha256=RuntimeCompat.ToHexString(RuntimeCompat.HashData(File.ReadAllBytes(typeof(IslandWindow).Assembly.Location))),zone=zone.Id,records,scope="Actual owned WPF reset control, isolated records with manual effective time, real main-file locks and backing storage, checkpoint/public engine boundary checks. No OS clock/reset/timezone change or user data modification. Rekey existing records by start time as Mac; no historical interval splitting."},AtomicStore.JsonOptions));
+            File.WriteAllText(Path.Combine(output,"day-reset.json"),JsonSerializer.Serialize(new{productDllSha256=RuntimeCompat.ToHexString(RuntimeCompat.HashData(File.ReadAllBytes(typeof(IslandWindow).Assembly.Location))),zone=zone.Id,records,scope="Actual owned WPF reset control, isolated records with manual effective time, real main-file locks and backing storage, checkpoint/public engine boundary checks. No OS clock/reset/timezone change or user data modification. Regroup saved intervals, splitting only where the new boundary falls within them."},AtomicStore.JsonOptions));
         }
     }
 }

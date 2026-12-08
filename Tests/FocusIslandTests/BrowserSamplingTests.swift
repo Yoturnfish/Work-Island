@@ -41,6 +41,9 @@ struct BrowserSamplingTests {
         #expect(detector.readBrowserURL(bundleIdentifier: "com.apple.Safari", idleSeconds: 30, pointer: nil) == nil)
         #expect(provider.requests.isEmpty)
         let point = CGPoint(x: 100, y: 200)
+        #expect(detector.readBrowserURL(bundleIdentifier: "com.apple.Safari", idleSeconds: 1,
+                                        pointer: point, includeBrowserURL: false) == nil)
+        #expect(provider.requests.isEmpty)
         #expect(detector.readBrowserURL(bundleIdentifier: "com.apple.Safari", idleSeconds: 1, pointer: point) != nil)
         #expect(provider.requests.count == 1)
         #expect(provider.requests.first?.pointer == point)

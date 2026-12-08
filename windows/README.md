@@ -1,6 +1,6 @@
-# Work Island Windows 0.1.24
+# Work Island Windows 0.1.25
 
-Work Island 的 Windows 实现。当前版本保持 0.1.24 / 0.1.24.25，使用 WPF；计时、识别规则、逻辑日、历史记录、主题组合、透明模式、悬浮窗及任务栏通知区域状态图标共用现有实现。
+Work Island 的 Windows 实现。当前源码版本为 0.1.25 / 0.1.25.26，使用 WPF；计时、识别规则、逻辑日、历史记录、主题组合、透明模式、悬浮窗及任务栏通知区域状态图标共用现有实现。
 
 ## 轻量兼容版
 
@@ -25,7 +25,7 @@ dotnet build WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net48 --no-r
 需另外安装 Inno Setup 7.1.0。构建后选择无用户数据的冻结发布目录，运行：
 
 ```powershell
-./Installer/build-installer.ps1 -BuiltinFramework -Compiler 'C:/path/to/ISCC.exe' -PayloadDir 'artifacts/WorkIsland-0.1.24-win-x64-build-local-net48' -PackageName WorkIsland-local-setup
+./Installer/build-installer.ps1 -BuiltinFramework -Compiler 'C:/path/to/ISCC.exe' -PayloadDir 'artifacts/WorkIsland-0.1.25-win-x64-build-local-net48' -PackageName WorkIsland-local-setup
 ```
 
 安装器按当前用户安装，检查 Framework 4.8，保留工作记录，拒绝覆盖仍运行的程序并支持失败回滚。便携入口 Start-Portable.cmd 将数据写入旁边的 Data；直接运行 exe 使用当前用户的 LocalAppData/WorkIsland。
@@ -36,6 +36,6 @@ dotnet build WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net48 --no-r
 
 ## 验证与许可
 
-现有发布二进制通过 149 核心、414 窗口、57 菜单、22 导航画面、4 短时资源及 12 隔离安装检查；本机 Windows 11 实测，干净 Windows 10/11 虚拟机矩阵、长时间及多屏等未在这轮补测。本次源码导出已重新编译 Framework 与 .NET 10 两种目标，并执行 Framework 核心检查。
+0.1.24 基线曾通过 149 项核心、414 项窗口、57 项菜单、22 项导航画面、4 项短时资源及 12 项隔离安装检查。上述数字不代表 0.1.25 的验收结果；新版以对应提交的 Actions 结果及发行说明为准。
 
 MIT License · Yoturn，见 LICENSE。微软 NuGet 库及第三方许可说明见 MICROSOFT-LIBRARIES-LICENSE.txt、NOTICE.md。系统字体不随包分发。

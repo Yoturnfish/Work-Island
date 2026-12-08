@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -252,25 +253,25 @@ public partial class IslandWindow
     private void ResetTimeChanged(object? sender,EventArgs e)
     {
         if(engine is null || engine.Data.Settings.DayResetMinutes==ResetInput.Minutes)return;
-        // Checkpoint under the old boundary; save the new preference and date
-        // grouping together. Existing durations and session identities are kept.
+        // Checkpoint under the old boundary, then commit the new preference and
+        // regrouped records together. A failed save leaves the source untouched.
         if(!smoke&&!suspended)RefreshActivityObservation();
         if(!engine.Data.Settings.Paused)engine.ResetObservation();
         var previousMinutes=engine.Data.Settings.DayResetMinutes;var nextMinutes=ResetInput.Minutes;
-        var records=engine.Data.Sessions.ToArray();var previousDays=records.Select(s=>s.DayKey).ToArray();
-        string[] nextDays;
-        try{nextDays=records.Select(s=>LogicalDay.Key(s.StartedAt,engine.Zone,nextMinutes)).ToArray();}
+        var records=engine.Data.Sessions;
+        List<Session> regrouped;
+        try{regrouped=LogicalDay.Regroup(records,engine.Zone,nextMinutes);}
         catch(ArgumentOutOfRangeException)
         {
             ResetInput.RestoreMinutes(previousMinutes);
             ShowError(engine.Data.Settings.Language=="en"?"Daily reset time was not changed: a historical date cannot be regrouped.":"刷新时间未更改：部分历史日期无法重新归类。");return;
         }
         engine.Data.Settings.DayResetMinutes=nextMinutes;
-        for(var i=0;i<records.Length;i++)records[i].DayKey=nextDays[i];
+        engine.Data.Sessions=regrouped;
         if(!Persist())
         {
             engine.Data.Settings.DayResetMinutes=previousMinutes;
-            for(var i=0;i<records.Length;i++)records[i].DayKey=previousDays[i];
+            engine.Data.Sessions=records;
             ResetInput.RestoreMinutes(previousMinutes);
         }
         Render();
@@ -462,16 +463,26 @@ public partial class IslandWindow
             AutomationProperties.SetAutomationId(hours,"HistoryHours/"+day+"/"+group.Key.ToUpperInvariant());
             AutomationProperties.SetAutomationId(minutes,"HistoryMinutes/"+day+"/"+group.Key.ToUpperInvariant());
             input.Children.Add(hours);input.Children.Add(new TextBlock {Text=engine.Data.Settings.Language=="en"?" h ":" 时 ",FontSize=13,VerticalAlignment=VerticalAlignment.Center});input.Children.Add(minutes);input.Children.Add(new TextBlock {Text=engine.Data.Settings.Language=="en"?" m":" 分",FontSize=13,VerticalAlignment=VerticalAlignment.Center});
-            void Restore() {var saved=Records().Sum(s=>s.EffectiveSeconds);hours.Text=DurationText.Hours(saved);minutes.Text=DurationText.Minutes(saved);}
+            var renderedHours=hours.Text;
+            var renderedMinutes=minutes.Text;
+            void Restore()
+            {
+                var saved=Records().Sum(s=>s.EffectiveSeconds);
+                hours.Text=renderedHours=DurationText.Hours(saved);
+                minutes.Text=renderedMinutes=DurationText.Minutes(saved);
+            }
             void Commit(object sender,KeyEventArgs e)
             {
                 if(e.Key==Key.Escape){Restore();e.Handled=true;return;}
                 if(e.Key!=Key.Enter)return;e.Handled=true;
                 if(!TryHistoryDuration(hours.Text,minutes.Text,out var seconds)){Restore();hint.Text=engine.Data.Settings.Language=="en"?"Invalid time":"时间无效";return;}
-                // Checkpoint pending work without the ordinary tick's separate
-                // save/error navigation. The requested total owns this boundary.
+                // The editor shows whole minutes. Resubmitting that display is
+                // not a request to round away seconds or redistribute sessions.
+                var changed=hours.Text.Trim()!=renderedHours||minutes.Text.Trim()!=renderedMinutes;
+                // Preserve the checkpoint and persistence even for an unchanged row.
                 if(!smoke&&!suspended)RefreshActivityObservation();var records=Records();var previous=records.Select(s=>s.EffectiveSeconds).ToArray();
-                for(int i=0;i<records.Length;i++)records[i].EffectiveSeconds=i==0?seconds:0;
+                if(changed)
+                    for(int i=0;i<records.Length;i++)records[i].EffectiveSeconds=i==0?seconds:0;
                 try{store.Save(engine.Data);lastSaved=JsonSerializer.Serialize(engine.Data,AtomicStore.JsonOptions);lastSaveError=null;Restore();hint.Text=Text("修改后回车保存");Render();}
                 catch(Exception error)when(error is IOException or UnauthorizedAccessException or InvalidDataException){for(int i=0;i<records.Length;i++)records[i].EffectiveSeconds=previous[i];RememberSaveError(error);Restore();hint.Text=engine.Data.Settings.Language=="en"?"Save failed":"保存失败";}
             }

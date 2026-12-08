@@ -73,6 +73,32 @@ Test("monotonic interval crosses custom reset using wall dates", () =>
     Assert(data.Sessions.Count==2);Near(data.Sessions[0].EffectiveSeconds,2/2.4);Near(data.Sessions[1].EffectiveSeconds,2*1.4/2.4);
     Near(data.Sessions.Sum(s=>s.EffectiveSeconds),2);
 });
+Test("changing the reset splits saved work and keeps effective duration", () =>
+{
+    var t = new DateTimeOffset(2026, 10, 3, 2, 45, 0, TimeSpan.Zero);
+    var original = new Session { StartedAt = t, EndedAt = t.AddMinutes(30), DayKey = "2026-10-03",
+        EffectiveSeconds = 2100, ApplicationIdentifier = "code.exe", ApplicationName = "Code", CategoryRawValue = "editing" };
+    var entries = LogicalDay.Regroup([original], TimeZoneInfo.Utc, 180);
+    Assert(entries.Count == 2);
+    Assert(entries[0].DayKey == "2026-10-02" && entries[1].DayKey == "2026-10-03");
+    Assert(entries[0].Id == original.Id && entries[1].Id != original.Id);
+    Assert(entries.All(e => e.ApplicationIdentifier == "code.exe" && e.ApplicationName == "Code" && e.CategoryRawValue == "editing"));
+    Assert(entries[0].EndedAt == entries[1].StartedAt);
+    Near(entries[0].EffectiveSeconds, 1050); Near(entries[1].EffectiveSeconds, 1050);
+    Near(original.EffectiveSeconds, 2100); Assert(original.EndedAt == t.AddMinutes(30) && original.DayKey == "2026-10-03");
+    var restored = LogicalDay.Regroup(entries, TimeZoneInfo.Utc, 0);
+    Assert(restored.All(e => e.DayKey == "2026-10-03"));
+    Near(restored.Sum(e => e.EffectiveSeconds), 2100);
+    Assert(LogicalDay.Regroup(restored, TimeZoneInfo.Utc, 180).Select(e => e.Id).SequenceEqual(entries.Select(e => e.Id)));
+});
+Test("changing the reset does not split a record that ends exactly on the boundary", () =>
+{
+    var t = new DateTimeOffset(2026, 10, 3, 2, 45, 0, TimeSpan.Zero);
+    var original = new Session { StartedAt = t, EndedAt = t.AddMinutes(15), EffectiveSeconds = 900 };
+    var entries = LogicalDay.Regroup([original], TimeZoneInfo.Utc, 180);
+    Assert(entries.Count == 1 && entries[0].Id == original.Id && entries[0].DayKey == "2026-10-02");
+    Near(entries[0].EffectiveSeconds, 900);
+});
 Test("monotonic reset and sleep gaps never earn work", () =>
 {
     var e=Engine();e.Observe(start,active,100);e.Observe(start.AddHours(1),active,3700);Near(e.TodaySeconds(start),0);
