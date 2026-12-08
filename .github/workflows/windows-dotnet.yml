@@ -32,3 +32,33 @@ jobs:
         run: |
           dotnet run --project windows/WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net10.0 -- --output windows/test-results/ci-modern-core.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+  onboarding-baseline:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: prior-source
+            ref: df515bd773377c01f30243374f796a535e654292
+          - label: candidate
+            ref: 4bee1d919ea38a05427ec609ab7ec458aaecfd7d
+    name: onboarding-${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: windows/global.json
+      - name: Run WPF onboarding only
+        shell: pwsh
+        working-directory: windows
+        run: |
+          dotnet build WorkIsland.App.Tests/WorkIsland.App.Tests.csproj -c Release -f net48 --nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & './WorkIsland.App.Tests/bin/Release/net48/WorkIsland.App.Tests.exe' 'test-results/onboarding-only' --onboarding-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
