@@ -21,5 +21,28 @@ jobs:
         run: swift test
       - name: Update verification regression
         run: python3 scripts/test_update_verification.py scripts/restart_app.swift
-      - name: Release build
-        run: swift build -c release
+      - name: Package and verify macOS candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh scripts/package_app.sh
+          dmg="$(cat .build/work-island-cache/latest-dmg-path)"
+          hdiutil verify "$dmg"
+          mount="$(mktemp -d)"
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"; rmdir "$mount"' EXIT
+          app="$mount/Work Island.app"
+          codesign --verify --deep --strict "$app"
+          cmp '使用教程.html' "$mount/使用教程.html"
+          cmp '使用教程.html' "$app/Contents/Resources/使用教程.html"
+          (cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > SHA256SUMS-macos.txt)
+      - name: Upload macOS test package
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Work-Island-macOS-test
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS-macos.txt
+          if-no-files-found: error
+          retention-days: 7

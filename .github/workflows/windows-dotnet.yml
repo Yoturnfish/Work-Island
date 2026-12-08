@@ -32,3 +32,11 @@ jobs:
         run: |
           dotnet run --project windows/WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net10.0 -- --output windows/test-results/ci-modern-core.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Upload Windows portable test package
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Work-Island-Windows-test
+          path: windows/artifacts/*-ci-net48-portable.zip
+          if-no-files-found: error
+          retention-days: 7
