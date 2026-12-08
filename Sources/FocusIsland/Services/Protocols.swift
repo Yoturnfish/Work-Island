@@ -30,7 +30,7 @@ struct ActivitySnapshot: Equatable, Sendable {
 
 @MainActor
 protocol ActivityDetecting {
-    func snapshot() -> ActivitySnapshot
+    func snapshot(includeBrowserURL: Bool) -> ActivitySnapshot
 }
 
 @MainActor

@@ -1,6 +1,6 @@
-# Work Island Windows 0.1.24
+# Work Island Windows 0.1.25
 
-Work Island 的 Windows 实现。当前版本保持 0.1.24 / 0.1.24.25，使用 WPF；计时、识别规则、逻辑日、历史记录、主题组合、透明模式、悬浮窗及任务栏通知区域状态图标共用现有实现。
+Work Island 的 Windows 实现。当前源码版本为 0.1.25 / 0.1.25.26，使用 WPF；计时、识别规则、逻辑日、历史记录、主题组合、透明模式、悬浮窗及任务栏通知区域状态图标共用现有实现。
 
 ## 轻量兼容版
 
@@ -25,7 +25,7 @@ dotnet build WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net48 --no-r
 需另外安装 Inno Setup 7.1.0。构建后选择无用户数据的冻结发布目录，运行：
 
 ```powershell
-./Installer/build-installer.ps1 -BuiltinFramework -Compiler 'C:/path/to/ISCC.exe' -PayloadDir 'artifacts/WorkIsland-0.1.24-win-x64-build-local-net48' -PackageName WorkIsland-local-setup
+./Installer/build-installer.ps1 -BuiltinFramework -Compiler 'C:/path/to/ISCC.exe' -PayloadDir 'artifacts/WorkIsland-0.1.25-win-x64-build-local-net48' -PackageName WorkIsland-local-setup
 ```
 
 安装器按当前用户安装，检查 Framework 4.8，保留工作记录，拒绝覆盖仍运行的程序并支持失败回滚。便携入口 Start-Portable.cmd 将数据写入旁边的 Data；直接运行 exe 使用当前用户的 LocalAppData/WorkIsland。

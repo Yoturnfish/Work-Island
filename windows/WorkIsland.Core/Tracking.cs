@@ -115,6 +115,43 @@ public static class LogicalDay
         if (result <= instant) result = ResolveBoundary(boundary.AddDays(1), zone);
         return result;
     }
+    // Project saved work onto the new boundary without mutating the source.
+    // Effective time may differ from wall time after a manual edit. Split it
+    // proportionally and carry the remaining balance to the last segment.
+    public static List<Session> Regroup(IEnumerable<Session> sessions, TimeZoneInfo zone, int resetMinutes)
+    {
+        var result = new List<Session>();
+        foreach (var source in sessions)
+        {
+            var cursor = source.StartedAt;
+            var remaining = source.EffectiveSeconds;
+            do
+            {
+                var day = Key(cursor, zone, resetMinutes);
+                var end = source.EndedAt;
+                if (cursor < end && day != Key(end.AddTicks(-1), zone, resetMinutes))
+                {
+                    var boundary = NextBoundary(cursor, zone, resetMinutes);
+                    if (boundary <= cursor) throw new ArgumentOutOfRangeException(nameof(cursor));
+                    if (boundary < end) end = boundary;
+                }
+                var seconds = end == source.EndedAt
+                    ? remaining
+                    : remaining * ((end - cursor).Ticks / (double)(source.EndedAt - cursor).Ticks);
+                result.Add(new Session
+                {
+                    Id = cursor == source.StartedAt ? source.Id : Guid.NewGuid().ToString("D"),
+                    ApplicationIdentifier = source.ApplicationIdentifier, ApplicationName = source.ApplicationName,
+                    CategoryRawValue = source.CategoryRawValue, DayKey = day,
+                    StartedAt = cursor, EndedAt = end, EffectiveSeconds = seconds
+                });
+                remaining -= seconds;
+                cursor = end;
+            } while (cursor < source.EndedAt);
+        }
+        return result;
+    }
+
     private static DateTimeOffset ResolveBoundary(DateTime boundary, TimeZoneInfo zone)
     {
         while (zone.IsInvalidTime(boundary)) boundary = boundary.AddMinutes(1);

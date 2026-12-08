@@ -67,7 +67,7 @@ cd windows
 ./build-compat.ps1 -BuildId local-net48
 ```
 
-See the [Windows build and installation guide](windows/README.md), [architecture notes](docs/ARCHITECTURE.md), and [Mac offline tutorial](使用教程.html). These guides are currently in Chinese.
+See the [Windows build and installation guide](windows/README.md), [architecture notes](docs/ARCHITECTURE.md), and [Mac offline tutorial](使用教程.html). The Mac offline tutorial is available in English and Simplified Chinese. The Windows and architecture guides are in Simplified Chinese.
 
 ## Feedback and contributions
 

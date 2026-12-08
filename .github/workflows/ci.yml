@@ -19,5 +19,7 @@ jobs:
         run: swift --version
       - name: Tests
         run: swift test
+      - name: Update verification regression
+        run: python3 scripts/test_update_verification.py scripts/restart_app.swift
       - name: Release build
         run: swift build -c release

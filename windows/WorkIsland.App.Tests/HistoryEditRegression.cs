@@ -83,6 +83,36 @@ internal static partial class Program
             check("history save can retry after the file lock is released",engine.TodaySeconds(DateTimeOffset.Now)==240&&new AtomicStore(originalPath).Load().Sessions.Sum(s=>s.EffectiveSeconds)==240,null);
             input.Hours.Text="0";input.Minutes.Text="0";Enter(input.Hours);
             check("explicit zero clears only the selected total and survives reload",engine.TodaySeconds(DateTimeOffset.Now)==0&&new AtomicStore(originalPath).Load().Sessions.All(s=>s.EffectiveSeconds==0),null);
+            string Snapshot(System.Collections.Generic.IEnumerable<Session> sessions)=>JsonSerializer.Serialize(sessions,AtomicStore.JsonOptions);
+            foreach(var seconds in new[]{45.25,65.25})
+            {
+                engine.Data.Sessions.Clear();engine.Data.Sessions.Add(Record("editor.exe",seconds));
+                Call("ShowHistoryDetail",day);input=Inputs();
+                var renderedMinutes=seconds<60?"0":"1";
+                var expected=Snapshot(engine.Data.Sessions);
+                check("fractional history fixture displays whole minutes: "+seconds,
+                    input.Hours.Text=="0"&&input.Minutes.Text==renderedMinutes,null);
+                Enter(input.Minutes);
+                check("unchanged Enter preserves exact record on disk: "+seconds,
+                    Snapshot(engine.Data.Sessions)==expected&&Snapshot(new AtomicStore(originalPath).Load().Sessions)==expected,null);
+            }
+
+            engine.Data.Sessions.Clear();engine.Data.Sessions.Add(Record("editor.exe",1800));
+            engine.Data.Sessions.Add(Record("EDITOR.EXE",1800));
+            Call("ShowHistoryDetail",day);input=Inputs();
+            var bothRecords=Snapshot(engine.Data.Sessions);
+            Enter(input.Hours);
+            check("unchanged Enter preserves both component records and their timestamps",
+                Snapshot(engine.Data.Sessions)==bothRecords&&Snapshot(new AtomicStore(originalPath).Load().Sessions)==bothRecords,null);
+            // Model a checkpoint while this unchanged editor remains open.
+            engine.Data.Sessions.Add(Record("editor.exe",65.25));
+            var afterAccrual=Snapshot(engine.Data.Sessions);
+            Enter(input.Hours);
+            check("unchanged Enter saves accrued work and refreshes the displayed value",
+                Snapshot(new AtomicStore(originalPath).Load().Sessions)==afterAccrual&&input.Hours.Text=="1"&&input.Minutes.Text=="1",null);
+            Enter(input.Minutes);
+            check("the refreshed display is itself an unchanged baseline",
+                Snapshot(new AtomicStore(originalPath).Load().Sessions)==afterAccrual,null);
         }
         finally
         {

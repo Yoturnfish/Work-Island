@@ -272,7 +272,7 @@ final class TrackingEngine: ObservableObject {
 
     func evaluate() {
         guard !isSuspended else { return }
-        process(snapshot: detector.snapshot(), at: clock.now)
+        process(snapshot: detector.snapshot(includeBrowserURL: !isManuallyPaused), at: clock.now)
     }
 
     func prepareForSleep(at date: Date? = nil) {
@@ -293,7 +293,7 @@ final class TrackingEngine: ObservableObject {
     func resumeAfterWake(at date: Date? = nil, snapshot: ActivitySnapshot? = nil) {
         isSuspended = false
         lastEvaluation = nil
-        process(snapshot: snapshot ?? detector.snapshot(), at: date ?? clock.now)
+        process(snapshot: snapshot ?? detector.snapshot(includeBrowserURL: !isManuallyPaused), at: date ?? clock.now)
     }
 
     func process(snapshot: ActivitySnapshot, at now: Date) {

@@ -93,7 +93,15 @@ RunLoop.current.run(until: Date().addingTimeInterval(2))
 guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.focusisland.app").contains(where: {
     !$0.isTerminated && $0.bundleURL?.standardizedFileURL.path == target.path
 }) else { restorePrevious("New application exited after launch") }
-let installedInfo = try PropertyListSerialization.propertyList(from: Data(contentsOf: target.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any]
+let installedInfo: [String: Any]?
+do {
+    let plistURL = target.appendingPathComponent("Contents/Info.plist")
+    let plistData = try Data(contentsOf: plistURL)
+    installedInfo = try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any]
+} catch {
+    // The replacement is already installed. A read or parse failure must use the same rollback as a mismatch.
+    restorePrevious("Unable to verify installed version: \(error.localizedDescription)")
+}
 guard installedInfo?["CFBundleShortVersionString"] as? String == version,
       installedInfo?["CFBundleVersion"] as? String == build else {
     restorePrevious("Installed version mismatch")

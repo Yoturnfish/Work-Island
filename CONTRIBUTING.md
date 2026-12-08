@@ -20,7 +20,7 @@ swift build -c release
 ```powershell
 cd windows
 dotnet build WorkIsland.App.Tests/WorkIsland.App.Tests.csproj -c Release
-dotnet run --project WorkIsland.Tests/WorkIsland.Tests.csproj -c Release
+dotnet run --project WorkIsland.Tests/WorkIsland.Tests.csproj -c Release -f net10.0
 ```
 
 桌面交互测试见 `windows/README.md`。两端共用 `Specs/activity-decision-cases.json`。
