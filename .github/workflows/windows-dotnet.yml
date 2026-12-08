@@ -68,7 +68,10 @@ jobs:
         shell: pwsh
         working-directory: windows
         run: |
-          & './WorkIsland.App.Tests/bin/Release/net48/WorkIsland.App.Tests.exe' 'test-results/release-wpf'
+          $harness = './WorkIsland.App.Tests/bin/Release/net48/WorkIsland.App.Tests.exe'
+          & $harness 'test-results/release-history' --history-edit-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $harness 'test-results/release-day-reset' --day-reset
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Store release packages and checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
